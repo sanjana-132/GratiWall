@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Next.js build output
+.next/
+out/
+build/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Local databases and generated data
+*.db
+*.sqlite
+*.sqlite3
+/db/*
+!/db/.gitkeep
+
+# Logs and runtime files
+*.log
+*.pid
+
+# TypeScript / tooling
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+.vercel/
+coverage/
+*.db-journal
+*.sqlite-journal
+*.sqlite3-journal

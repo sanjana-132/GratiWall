@@ -1,0 +1,108 @@
+// GratiWall - Campus Appreciation & Recognition Platform
+// Prisma schema (SQLite). Data model mirrors the Mongoose-style design.
+
+// Tells Prisma how to generate the database client library our app code imports.
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Tells Prisma to connect to a local SQLite database file (path set in .env).
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Stores everyone who can log in: students, faculty, staff, and the admin.
+model User {
+  // The user's unique database ID (auto-generated).
+  id        String   @id @default(cuid())
+  // Login email; must be unique and must be a Woxsen email address.
+  email     String   @unique
+  // Hashed password — never stored in plain text.
+  password  String
+  // The user's full display name shown on their profile and posts.
+  fullName  String
+  // Account type: student, faculty, staff, or admin.
+  role      String // "student" | "faculty" | "staff" | "admin"
+  // When this user account was first created.
+  createdAt DateTime @default(now())
+  // Updated automatically whenever the user's record changes.
+  updatedAt DateTime @updatedAt
+
+  // Student-only fields; null for faculty/staff/admin.
+  // The student's official university ID number (e.g., WU-2022-BTECH-014).
+  studentId   String?
+  // The student's degree program (e.g., B.Tech, BBA, B.Des).
+  program     String?
+  // Which year of study the student is in (e.g., "1st Year").
+  yearOfStudy String?
+  // The student's class section (e.g., "A" or "B").
+  section     String?
+
+  // Faculty / Staff fields; null for students.
+  // The faculty or staff member's official employee ID.
+  facultyStaffId String?
+  // Department or school the faculty/staff member belongs to.
+  department     String?
+  // Their job title (e.g., "Professor", "Librarian", "IT Support").
+  designation    String?
+
+  // Notification tracking: timestamp of the user's most recent visit to
+  // "My Appreciations" (or when they last dismissed notifications). We
+  // compare this against Appreciation.moderatedAt to compute which of the
+  // user's sent appreciations had their status CHANGE since last seen.
+  lastSeenStatusAt DateTime?
+
+  // Appreciations this user has sent to others.
+  sentAppreciations      Appreciation[] @relation("SenderAppreciations")
+  // Appreciations this user has received from others.
+  receivedAppreciations  Appreciation[] @relation("RecipientAppreciations")
+  // Appreciations this user (as admin/moderator) has reviewed.
+  moderatedAppreciations Appreciation[] @relation("ModeratorAppreciations")
+}
+
+// Stores each appreciation message: who sent it, who received it, and its moderation state.
+model Appreciation {
+  // The appreciation's unique database ID (auto-generated).
+  id        String   @id @default(cuid())
+  // The user who wrote and sent this appreciation.
+  senderId    String
+  // The user who receives this appreciation.
+  recipientId String
+  // The thank-you message text written by the sender.
+  message     String
+  // The type of appreciation, based on who is thanking whom.
+  category    String // "student-to-faculty" | "faculty-to-student" | "peer-to-peer" | "staff-appreciation"
+  // If true, the sender's name is hidden from the recipient and the public.
+  isAnonymous Boolean @default(false)
+  // The current moderation state: pending, approved, rejected, or flagged.
+  status      String  @default("pending") // "pending" | "approved" | "rejected" | "flagged"
+  // Which admin/moderator last reviewed this appreciation (null until moderated).
+  moderatedById    String?
+  // When this appreciation was last moderated; null if never reviewed.
+  moderatedAt      DateTime?
+  // Optional note from the moderator explaining the decision.
+  moderationReason String?
+  // True once the approval email has been sent to the recipient (prevents duplicate emails).
+  approvalEmailSent Boolean @default(false)
+  // When this appreciation was first submitted.
+  createdAt DateTime @default(now())
+  // Updated automatically whenever the appreciation's record changes.
+  updatedAt DateTime @updatedAt
+
+  // Link back to the user who sent this appreciation (deleted if the sender is deleted).
+  sender      User   @relation("SenderAppreciations", fields: [senderId], references: [id], onDelete: Cascade)
+  // Link back to the user who received this appreciation (deleted if the recipient is deleted).
+  recipient   User   @relation("RecipientAppreciations", fields: [recipientId], references: [id], onDelete: Cascade)
+  // Link back to the moderator (optional — null until moderated).
+  moderatedBy User?  @relation("ModeratorAppreciations", fields: [moderatedById], references: [id])
+
+  // Speeds up filtering appreciations by their moderation status (pending/approved/etc).
+  @@index([status])
+  // Speeds up listing all appreciations received by a specific user.
+  @@index([recipientId])
+  // Speeds up filtering appreciations by category for analytics.
+  @@index([category])
+  // Speeds up listing all appreciations sent by a specific user.
+  @@index([senderId])
+}
